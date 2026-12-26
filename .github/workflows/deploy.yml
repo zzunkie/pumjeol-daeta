@@ -1,0 +1,44 @@
+# 날마다 새 측정 주가 끝났는지 보고, 자료를 새로 만들어 GitHub Pages에 올린다. 저장소에는 커밋하지 않는다.
+name: deploy
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '20 0 * * 1-6' # 한국 시간 월~토 09:20. 일요일은 측정일이라 쉰다.
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/cache@v4
+        with:
+          path: .cache
+          key: answers-${{ github.run_id }}
+          restore-keys: answers-
+      - run: npm test
+      # 새 자료를 받지 못하면 가장 최근에 성공한 자료로 배포한다. 화면에는 그 자료의 측정 주가 적힌다.
+      - run: |
+          npm run refresh || cp .cache/last.json data/snapshot.json || true
+          mkdir -p .cache && cp data/snapshot.json .cache/last.json
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+          GENRANK_RAISED_LIMIT: '1'
+      - run: npm run build
+        env:
+          BASE: /${{ github.event.repository.name }}/
+          ORIGIN: https://${{ github.repository_owner }}.github.io
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v4

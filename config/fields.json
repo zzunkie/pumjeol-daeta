@@ -1,0 +1,18 @@
+{
+  "categories": [
+    { "key": "products-home-cleaning", "name": "세제 및 청소용품", "pack": "bottle" },
+    { "key": "products-home-paper", "name": "화장지 및 키친타월", "pack": "roll" },
+    { "key": "products-food-instant", "name": "라면 및 간편식", "pack": "cup" },
+    { "key": "products-food-snacks", "name": "스낵 및 과자", "pack": "bag" },
+    { "key": "products-food-coffee", "name": "커피", "pack": "box" },
+    { "key": "products-food-tea", "name": "차(티)", "pack": "box" },
+    { "key": "products-food-softdrinks", "name": "탄산음료 및 주스", "pack": "bottle" },
+    { "key": "products-food-water", "name": "생수", "pack": "bottle" },
+    { "key": "products-food-condiments", "name": "소스 및 조미료", "pack": "bottle" },
+    { "key": "products-food-kimchi", "name": "김치", "pack": "bag" },
+    { "key": "products-food-breakfast", "name": "시리얼 및 아침식사 식품", "pack": "box" },
+    { "key": "products-food-frozen", "name": "아이스크림 및 빙과", "pack": "cup" }
+  ],
+  "excludedWords": ["분유", "아기", "유아", "신생아", "임산부", "알레르기", "의약", "영양제", "살균", "소독"],
+  "mixedWords": ["간편식", "디카페인 커피", "편의점 도시락"]
+}

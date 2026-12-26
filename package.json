@@ -1,0 +1,17 @@
+{
+  "name": "pumjeol-daeta",
+  "version": "0.1.0",
+  "description": "마트에서 부탁받은 물건이 품절일 때, 대신 살 것을 골라 부탁한 사람에게 묻는 휴대폰 웹",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test",
+    "sample": "node scripts/sample.mjs",
+    "refresh": "node scripts/refresh.mjs",
+    "gate": "node scripts/gate.mjs",
+    "build": "node scripts/build.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}

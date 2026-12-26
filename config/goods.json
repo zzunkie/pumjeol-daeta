@@ -1,0 +1,13 @@
+{
+  "탄산수": ["food-softdrinks-best-sparkling-water", "food-softdrinks-best-sparkling-water-2"],
+  "제로 음료": ["food-softdrinks-best-zero-soda", "food-softdrinks-transactional-zero-soda"],
+  "생수": ["food-water-best-general", "food-water-best-general-3", "food-water-transactional-general"],
+  "아이스크림": ["food-frozen-best-general", "food-frozen-best-premium-2", "food-frozen-best-premium", "food-frozen-best-low-calorie"],
+  "그래놀라": ["food-breakfast-best-granola", "food-breakfast-best-granola-2"],
+  "김치": ["food-kimchi-best-general", "food-kimchi-transactional-general"],
+  "세탁세제": ["home-cleaning-best-laundry-detergent", "home-cleaning-transactional-laundry-detergent"],
+  "화장지": ["home-paper-transactional-general", "home-paper-best-general"],
+  "라면": ["food-instant-best-spicy-ramen", "food-instant-best-diet-meal"],
+  "과자": ["food-snacks-best-general", "food-snacks-best-general-2", "food-snacks-best-general-3", "food-snacks-best-diet-snack", "food-snacks-best-office-snack"],
+  "차": ["food-tea-best-general", "food-tea-best-gift-set"]
+}

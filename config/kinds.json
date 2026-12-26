@@ -1,0 +1,22 @@
+{
+  "food-condiments-best-jang": {"국간장": ["조선간장", "국간장", "한식간장", "조선집"], "회간장": ["회간장", "오사시미"], "맛간장": ["맛간장"], "": "양조간장·진간장"},
+  "food-coffee-best-capsule-coffee": {"네스프레소 버츄오": ["버츄오", "스토미오", "멜로치오", "스쿠로"], "돌체구스토": ["돌체구스토"], "일리": ["illy", "일리"], "": "네스프레소 오리지널"},
+  "food-coffee-best-instant-coffee": {"라떼": ["라떼"], "커피믹스": ["모카골드", "화이트골드", "슈프림골드", "골드블렌드", "프렌치카페", "믹스"], "": "블랙"},
+  "food-condiments-best-pasta-sauce": {"크림·로제": ["크림", "까르보나라", "로제"], "토마토": ["토마토", "뽀모도로", "아라비아따", "볼로네제", "라구", "미트"], "오일·페스토": ["페스토", "알리오"]},
+  "food-softdrinks-best-zero-soda": {"차": ["아이스티", "티즐"], "주스": ["카프리썬"], "식혜": ["식혜"], "맥주": ["테라", "terra"], "에너지음료": ["핫식스"], "가당": ["웰치스포도"], "": "탄산음료"},
+  "food-softdrinks-transactional-zero-soda": {"이온음료": ["이온"], "": "탄산음료"},
+  "home-paper-transactional-general": {"키친타월": ["papertowels", "키친타월"], "": "화장지"},
+  "food-breakfast-best-oatmeal": {"마시는 오트밀": ["쉐이크", "마시는"], "그래놀라": ["그래놀라"], "": "오트밀"},
+  "food-tea-best-green-tea": {"병 음료": ["오이오차", "이에몬", "아야타카"], "": "잎차·티백"},
+  "food-condiments-best-salad-dressing": {"마요 소스": ["마요"], "": "드레싱"},
+  "home-cleaning-best-laundry-detergent": {"세탁 부스터": ["부스터"], "": "세제"},
+  "home-cleaning-transactional-laundry-detergent": {"캡슐": ["캡슐"], "중성세제": ["중성"], "": "세제"},
+  "home-cleaning-best-mold-remover": {"만능 세제": ["만능"], "": "곰팡이 제거제"},
+  "food-snacks-best-office-snack": {"소시지": ["천하장사", "맥스봉"], "젤리": ["haribo", "하리보"], "단백질바": ["단백질바"], "": "과자"},
+  "food-snacks-best-general": {"젤리": ["젤리", "하리보"], "": "과자"},
+  "food-snacks-best-diet-snack": {"바": ["소프트바"], "": "과자"},
+  "food-kimchi-transactional-general": {"열무김치": ["열무"], "맛김치": ["맛김치"], "": "포기김치"},
+  "food-instant-best-diet-meal": {"짜장": ["짜장"], "비빔": ["비빔"], "": "국물"},
+  "food-frozen-best-premium-2": {"대용량": ["4리터", "5리터"], "": "보통 크기"},
+  "food-water-best-general-3": {"탄산수": ["게롤슈타이너", "산펠레그리노"], "": "생수"}
+}
