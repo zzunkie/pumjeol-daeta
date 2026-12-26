@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sampleShelves } from '../mock/shelves.mjs';
 import { esc } from '../src/html.mjs';
+import { goodOf } from '../src/names.mjs';
 import { parseAsk } from '../src/share.mjs';
 import { renderSite, shortIds } from '../src/site.mjs';
 import { buildSnapshot } from '../src/snapshot.mjs';
@@ -151,4 +152,16 @@ test('채운 이름에는 함께 나온 답이라고 적지 않고, 물어보는
 });
 test('같은 자료로 두 번 만들면 모든 파일이 같다', () => {
   assert.deepEqual([...renderSite(snapshot, { base: '/daeta/', origin: 'https://example.github.io' })], [...files]);
+});
+test('값이 조사된 대타가 있으면 매장을 고르는 줄, 값, 조사일이 첫 HTML에 있다', () => {
+  const shelf = snapshot.shelves.find((each) => each.items.some((item) => item.subs.length > 1));
+  const item = shelf.items.find((each) => each.subs.length > 1);
+  const second = shelf.names[item.subs[1].id].name;
+  const prices = { date: '2026-11-20', places: [{ name: '이마트', kind: 'mart', stores: 3 }], brands: [{ group: goodOf(shelf.slug), names: [second], at: { 이마트: { stores: 3, good: second, price: 1480 } } }] };
+  const scene = `data-shelf="${esc(shelf.slug)}"`;
+  const wanted = `data-wanted-name="${esc(shelf.names[item.id].name)}"`;
+  const [, html] = [...renderSite(snapshot, { prices })].find(([name, page]) => name.startsWith('s/') && page.includes(scene) && page.includes(wanted));
+  assert.match(html, /data-place="이마트"/);
+  assert.match(html, /이마트 1,480원/);
+  assert.match(text(html), /2026년 11월 20일 조사/);
 });

@@ -1,8 +1,9 @@
 import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { MIN_TOGETHER, SHOWN, SITE_NAME, SMOOTHING } from './config.mjs';
-import { categoryUrl, entityUrl, esc, koreanDate, layout, questionUrl, shelfScene, sourceLine } from './html.mjs';
+import { categoryUrl, entityUrl, esc, koreanDate, layout, placeList, priceSource, questionUrl, shelfScene, shopFor, sourceLine } from './html.mjs';
 import { goodOf } from './names.mjs';
+import { CLEARLY, compareMarts } from './prices.mjs';
 import { askQuery } from './share.mjs';
 import { validateSnapshot } from './snapshot.mjs';
 
@@ -29,7 +30,7 @@ export function shortIds(ids) {
 }
 
 /** 화면에 필요한 짧은 id와 주소를 붙인다. */
-function prepare(snapshot) {
+function prepare(snapshot, prices) {
   const shelves = snapshot.shelves.map((shelf) => {
     const short = shortIds(Object.keys(shelf.names));
     const pages = new Set(shelf.items.map((item) => item.id));
@@ -43,7 +44,8 @@ function prepare(snapshot) {
     }));
     return { ...shelf, items, short, pages, path: `s/${shelf.slug}/` };
   });
-  return { ...snapshot, shelves, bySlug: new Map(shelves.map((shelf) => [shelf.slug, shelf])) };
+  const marts = prices && compareMarts(prices, shelves.map((shelf) => ({ slug: shelf.slug, group: goodOf(shelf.slug), rows: shelf.items.map((item) => ({ id: item.id, name: shelf.names[item.id].name, answers: item.answers })) })));
+  return { ...snapshot, prices, marts, shelves, bySlug: new Map(shelves.map((shelf) => [shelf.slug, shelf])) };
 }
 
 /** 받는 사람 화면과 이름 찾기가 읽는 작은 자료 */
@@ -110,7 +112,7 @@ function apart(rows, max, used = []) {
 
 const reasonList = (rows, base) =>
   `<ul class="reasons">${rows
-    .map(({ places }) => `<li><b>${esc(places[0].shelf.names[places[0].item.id].name)}</b> 없을 때${places.map(({ shelf, item }) => `<p><a href="${href(base, item.path)}"><span>${esc(shelf.label)}</span> → <b>${esc(shelf.names[item.subs[0].id].name)}</b></a> <a class="q" href="${esc(questionUrl(shelf.slug))}">질문 보기</a></p>`).join('')}</li>`)
+    .map(({ places }) => `<li><b>${esc(places[0].shelf.names[places[0].item.id].name)}</b> 없을 때${places.map(({ shelf, item }) => `<p><a href="${href(base, item.path)}"><span>${esc(shelf.label)}</span> → <b>${esc(shelf.names[item.subs[0].id].name)}</b></a> <a class="q" href="${esc(questionUrl(shelf.slug))}">GenRank.com 질문</a></p>`).join('')}</li>`)
     .join('')}</ul>`;
 
 /** 이유를 고르는 줄. 첫 화면에서는 누른 자리에서 매대를 바꾸고, 스크립트가 없으면 그 품목 페이지로 간다. */
@@ -122,7 +124,7 @@ const whyList = (places, base, current) =>
 function homeScene(site, { shelf, item }, ctx, hidden) {
   const choices = [...item.subs, ...item.often].slice(0, SHOWN).map((sub) => sub.short);
   return `<div class="panel"${hidden ? ' hidden' : ''}>
-${shelfScene(shelf, item, { wantedShort: item.short })}
+${shelfScene(shelf, item, { wantedShort: item.short, shop: shopFor(site.prices, goodOf(shelf.slug), shelf, item) })}
 <p class="peek"><a href="${ctx.base}ask/${esc(askQuery({ shelf: shelf.slug, wanted: item.short, choices }))}#try">부탁한 사람이 받는 화면 보기</a></p>
 ${sourceLine(site, { href: questionUrl(shelf.slug), answers: shelf.answers })}
 </div>`;
@@ -141,18 +143,48 @@ function homePage(site, ctx) {
   const changed = changedList(site.shelves, ctx.base, 6);
   return `<main class="home">
 <h1>찾던 게 매대에 없을 때</h1>
-<p class="lead">마트에서 부탁받은 물건이 없으면, 대신 살 것을 골라 부탁한 사람에게 물어보세요.</p>
+<p class="lead">대신 살 것을 휴대폰이 야구 대타처럼 불러 줍니다. “있어”, “없어”로 답하고 부탁한 사람에게 물어보세요.</p>
 <form class="find" role="search" data-find hidden><label for="q">찾던 물건이나 상표</label><input id="q" type="search" autocomplete="off" placeholder="예: ${name}"><ul class="hits" data-hits aria-live="polite"></ul></form>
 <section class="saved" data-saved hidden><h2>우리 집 대타</h2><ul></ul></section>
 <h2 class="missing"><a href="${href(ctx.base, item.path)}">${name}</a> 없을 때</h2>
 ${lead.length > 1 ? whyList(lead, ctx.base, shelf.slug) : `<p class="where"><a href="${href(ctx.base, shelf.path)}">${esc(shelf.label)}</a> 매대</p>`}
 ${lead.map((place, i) => homeScene(site, place, ctx, i > 0)).join('\n')}
-${others.length ? `<section class="changed"><h2>같은 물건도 사려던 이유가 바뀌면 대타가 바뀝니다</h2><p class="lead">같은 물건을 이유만 다르게 물은 매대끼리 견줬을 때, 두 곳 이상에 나온 품목 ${several}개 가운데 ${different.length}개는 첫 대타가 바뀌었습니다.</p>${reasonList(others, ctx.base)}<p class="more"><a href="${ctx.base}findings/">집계 결과 모두 보기</a></p>${sourceLine(site, { href: categoryUrl(others[0].places[0].shelf.category.key) })}</section>` : ''}
+${lead.some((place) => shopFor(site.prices, goodOf(place.shelf.slug), place.shelf, place.item)) ? placeList(site.prices) : ''}
+${site.marts?.different.length ? martSection(site, ctx, shelf.slug) : ''}
+${others.length ? `<section class="changed"><h2>같은 물건도 사려던 이유가 바뀌면 대타가 바뀝니다</h2><p class="lead">생수나 아이스크림처럼 같은 종류를 이유만 다르게 물은 매대끼리 견줬을 때, 두 곳 이상에 나온 품목 ${several}개 가운데 ${different.length}개는 첫 대타가 바뀌었습니다.</p>${reasonList(others, ctx.base)}<p class="more"><a href="${ctx.base}findings/">집계 결과 모두 보기</a></p>${sourceLine(site, { href: categoryUrl(others[0].places[0].shelf.category.key) })}</section>` : ''}
 ${changed.total ? `<section class="changed"><h2>이번 주에 첫 대타가 바뀐 품목 ${changed.total}개</h2><p class="lead">지난주까지의 첫 대타 → 이번 주의 첫 대타</p><ul>${changed.html}</ul>${sourceLine(site, { href: categoryUrl(shelf.category.key) })}</section>` : ''}
 <section id="shelves"><h2>매대 전체</h2>${[...Map.groupBy(site.shelves, (each) => each.category.key)]
     .map(([key, list]) => `<h3><a href="${href(ctx.base, categoryPath(key))}">${esc(list[0].category.name)}</a></h3>${aisle(list, ctx.base)}`)
     .join('')}</section>
 </main>`;
+}
+
+/** AI 답에 가장 많이 나온 상표와 마트에서 값이 가장 많이 조사된 상표를 나란히 놓는다. */
+function martRows(site, list, base) {
+  return `<ul class="marts">${list
+    .map(({ slug, rows }) => {
+      const shelf = site.bySlug.get(slug);
+      const [said] = rows;
+      const common = rows.reduce((best, row) => (row.stores > best.stores ? row : best));
+      const line = (row) => `<tr><th scope="row"><a href="${href(base, shelf.items.find((item) => item.id === row.id).path)}">${esc(row.name)}</a></th><td>${row.answers}편</td><td>${row.stores}곳<i style="--n:${(row.stores / site.marts.marts).toFixed(3)}"></i></td></tr>`;
+      return `<li><table><caption>${esc(shelf.label)} <a class="q" href="${esc(questionUrl(slug))}">GenRank.com 질문</a></caption><thead><tr><th scope="col">상표</th><th scope="col">AI 답</th><th scope="col">값이 조사된 매장</th></tr></thead><tbody>${line(said)}${line(common)}</tbody></table></li>`;
+    })
+    .join('')}</ul>`;
+}
+
+const martLead = ({ marts, compared, different }) => `한국소비자원이 대형마트와 슈퍼 ${marts}곳에서 값을 조사한 상표끼리 매대 ${compared.length}개에서 견줬습니다. ${different.length}개 매대에서는 AI 답에 더 많이 나온 상표가 오히려 적은 매장에서 조사됐습니다.`;
+const martNote = `매장 수가 ${CLEARLY}곳 넘게 차이 날 때만 셌습니다. 조사되지 않은 상품도 매장에서 팔 수 있습니다.`;
+
+/** 첫 화면에는 물건이 겹치지 않게 셋만 놓는다. 위의 매대와 같은 물건이 먼저이고, 그다음은 차이가 큰 순서다. */
+function leadMarts(site, slug) {
+  const firsts = [...Map.groupBy(site.marts.different, (each) => goodOf(each.slug)).values()].map(([first]) => first);
+  const same = (each) => goodOf(each.slug) === goodOf(slug);
+  return [...firsts.filter(same), ...firsts.filter((each) => !same(each))].slice(0, 3);
+}
+
+function martSection(site, ctx, slug) {
+  const list = leadMarts(site, slug);
+  return `<section class="changed"><h2>AI가 많이 말한 상표, 마트에도 많을까</h2><p class="lead">${martLead(site.marts)}</p>${martRows(site, list, ctx.base)}<p class="more"><a href="${ctx.base}findings/#marts">매대 ${site.marts.different.length}개 모두 보기</a></p>${sourceLine(site, { href: questionUrl(list[0].slug) })}${priceSource(site.prices)}</section>`;
 }
 
 const aisle = (shelves, base) => `<ul class="aisle">${shelves.map((shelf) => `<li><a href="${href(base, shelf.path)}">${esc(shelf.label)}</a></li>`).join('')}</ul>`;
@@ -189,6 +221,7 @@ function itemPage(site, shelf, item, ctx) {
   const name = shelf.names[item.id].name;
   const places = site.shelves.flatMap((other) => (goodOf(other.slug) === goodOf(shelf.slug) ? other.items : []).filter((each) => each.id === item.id).map((each) => ({ shelf: other, item: each })));
   const why = places.length > 1 ? whyList(places.toSorted((x, y) => (y.shelf === shelf) - (x.shelf === shelf)), ctx.base, shelf.slug) : '';
+  const shop = shopFor(site.prices, goodOf(shelf.slug), shelf, item);
   const before = item.previousFirst
     ? `<p class="before">지난주까지의 첫 대타: ${esc(shelf.names[item.previousFirst].name)}</p>`
     : '';
@@ -196,9 +229,10 @@ function itemPage(site, shelf, item, ctx) {
 <p class="where"><a href="${href(ctx.base, shelf.path)}">${esc(shelf.label)}</a> 매대</p>
 <h1 class="missing">${esc(name)} 없을 때</h1>
 ${why}
-${shelfScene(shelf, item, { wantedShort: item.short })}
+${shelfScene(shelf, item, { wantedShort: item.short, shop })}
 ${before}
 ${sourceLine(site, { href: questionUrl(shelf.slug), answers: shelf.answers })}
+${shop ? placeList(site.prices) : ''}
 <section class="proof"><h2>AI에게 한 질문</h2><p><q>${esc(shelf.text)}</q></p><p>${esc(name)}: 답 ${item.answers}편에 나왔습니다. <a href="${esc(entityUrl(shelf.names[item.id].slug))}">GenRank.com에서 보기</a></p>${item.subs.length ? `<ul>${item.subs.map((sub) => `<li>${esc(shelf.names[sub.id].name)}: 답 ${sub.own}편에 나왔고, 그중 ${sub.together}편에 ${esc(name)}도 나왔습니다. <a href="${esc(entityUrl(shelf.names[sub.id].slug))}">GenRank.com에서 보기</a></li>`).join('')}</ul>` : ''}</section>
 </main>`;
 }
@@ -208,12 +242,13 @@ function findingsPage(site, ctx) {
   const shelfOf = (slug) => site.bySlug.get(slug);
   const nameIn = (slug, id) => esc(shelfOf(slug).names[id].name);
   const pathIn = (slug, id) => href(ctx.base, shelfOf(slug).items.find((item) => item.id === id).path);
-  const link = (slug) => `<a href="${esc(questionUrl(slug))}">질문 보기</a>`;
+  const link = (slug) => `<a href="${esc(questionUrl(slug))}">GenRank.com 질문</a>`;
   const source = sourceLine(site, { href: categoryUrl(site.shelves[0].category.key) });
   return `<main class="findings">
 <h1>매대 ${site.shelves.length}개 집계 결과</h1>
+${site.marts ? `<section id="marts"><h2>AI가 많이 말한 상표, 마트에도 많을까</h2><p class="big">${martLead(site.marts)}</p><p>${martNote}</p>${martRows(site, site.marts.different, ctx.base)}${source}${priceSource(site.prices)}</section>` : ''}
 <section class="changed"><h2>같은 품목도 사려던 이유가 바뀌면 대타가 바뀔까</h2>
-<p class="big">같은 물건을 이유만 다르게 물은 매대끼리 견줬을 때, 두 곳 이상에 나온 품목 ${reasons.several}개 가운데 ${reasons.different.length}개는 첫 대타가 바뀌었습니다.</p>
+<p class="big">생수나 아이스크림처럼 같은 종류를 이유만 다르게 물은 매대끼리 견줬을 때, 두 곳 이상에 나온 품목 ${reasons.several}개 가운데 ${reasons.different.length}개는 첫 대타가 바뀌었습니다.</p>
 ${reasonList(reasonRows(site).slice(0, 12), ctx.base)}${source}</section>
 <section><h2>답에 가장 많이 나온 품목의 첫 대타는 두 번째로 많이 나온 품목일까</h2>
 <p class="big">${top.decided}개 매대 가운데 ${top.notRunnerUp.length}개에서 아니었습니다.</p>
@@ -236,10 +271,10 @@ ${top.undecided ? `<p>${top.undecided}개 매대는 대타를 정할 만큼 답�
 const linkPage = (site, id, waiting) => `<main class="link"><div id="${id}" aria-live="polite"><p class="lead" data-wait>${waiting}</p></div><noscript><p>화면이 열리지 않으면 메시지에 적힌 품목을 보고 답장해 주세요.</p></noscript>${sourceLine(site, { href: categoryUrl(site.shelves[0].category.key) })}</main>`;
 
 /** 스냅샷 하나로 모든 페이지를 만든다. 같은 자료면 언제 만들어도 결과가 같다. */
-export function renderSite(snapshot, { base = '/', origin = 'http://localhost:4173', images = [] } = {}) {
+export function renderSite(snapshot, { base = '/', origin = 'http://localhost:4173', images = [], prices = null } = {}) {
   const errors = validateSnapshot(snapshot);
   if (errors.length) throw new Error(errors.join('\n'));
-  const site = prepare(snapshot);
+  const site = prepare(snapshot, prices);
   const ctx = { base, origin };
   const imageFor = (name) => {
     const card = cards(snapshot).find((each) => each.name === name && images.includes(name)) ?? HOME_CARD;
@@ -254,7 +289,7 @@ export function renderSite(snapshot, { base = '/', origin = 'http://localhost:41
 
   add('', {
     title: `${SITE_NAME}: 찾던 게 매대에 없을 때`,
-    description: '마트에서 부탁받은 물건이 없을 때, AI 답에 함께 나온 품목 가운데 매대에 있는 것을 골라 부탁한 사람에게 묻습니다.',
+    description: '마트에서 부탁받은 물건이 없을 때, AI 답에 함께 나온 품목을 휴대폰이 야구 대타처럼 부릅니다. “있어”, “없어”로 답하고 부탁한 사람에게 묻습니다.',
     body: homePage(site, ctx),
     page: 'home',
   });
@@ -292,7 +327,7 @@ export function renderSite(snapshot, { base = '/', origin = 'http://localhost:41
   }
   add('findings/', {
     title: `매대 ${site.shelves.length}개 집계 결과 | ${SITE_NAME}`,
-    description: '같은 품목도 사려던 이유가 바뀌면 대타가 바뀔까. AI 답에 함께 나온 품목을 매대마다 셌습니다.',
+    description: 'AI가 많이 말한 상표가 마트에도 많을까, 사려던 이유가 바뀌면 대타도 바뀔까. AI 답과 마트 가격 조사를 매대마다 셌습니다.',
     body: findingsPage(site, ctx),
     page: 'findings',
   });
@@ -316,4 +351,5 @@ export async function writeSite(files, out) {
   await cp(path.join(root, 'web'), out, { recursive: true });
   await cp(path.join(root, 'src/share.mjs'), path.join(out, 'share.mjs'));
   await cp(path.join(root, 'src/packs.mjs'), path.join(out, 'packs.mjs'));
+  await cp(path.join(root, 'src/hear.mjs'), path.join(out, 'hear.mjs'));
 }

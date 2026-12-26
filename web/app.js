@@ -1,8 +1,10 @@
+import { openCall, playCall } from './call.js';
 import { packSvg } from './packs.mjs';
 import { askMessage, askQuery, DECLINE, parseAsk, parseReply, readSaved, replyMessage, replyQuery } from './share.mjs';
 
 const { base, page } = document.body.dataset;
 const SAVED_KEY = 'pumjeol-daeta.saved';
+const PLACE_KEY = 'pumjeol-daeta.place';
 const $ = (selector, root = document) => root.querySelector(selector);
 
 function el(tag, props = {}, ...children) {
@@ -71,6 +73,7 @@ function setUpScene(scene) {
   if (ours) $(`.pack[data-id="${CSS.escape(ours)}"] + .tag`, scene)?.append(el('span', { className: 'ours', textContent: '우리 집 대타' }));
   const button = $('[data-send]', scene);
   const hint = $('.hint', scene);
+  const guide = hint.textContent;
   const packs = [...scene.querySelectorAll('.pack')];
   const chosen = () => packs.filter((pack) => pack.getAttribute('aria-pressed') === 'true');
   const update = () => {
@@ -78,7 +81,7 @@ function setUpScene(scene) {
     button.textContent = n ? `${n}개 중에 뭐 살지 물어보기` : '없다고 알리기';
     button.classList.toggle('ready', n > 0);
     scene.classList.toggle('chosen', n > 0);
-    if (packs.length) hint.textContent = n ? `${n}개를 골랐습니다. 더 있으면 마저 누르세요.` : '매대에 남아 있는 것을 골라 물어보세요.';
+    hint.textContent = n ? `${n}개를 골랐습니다. 더 있으면 마저 누르세요.` : guide;
   };
   for (const pack of packs) {
     pack.addEventListener('click', () => {
@@ -86,13 +89,60 @@ function setUpScene(scene) {
       update();
     });
   }
-  button.addEventListener('click', () => {
+  const askNow = () => {
     const choices = chosen().map((pack) => ({ id: pack.dataset.id, name: pack.dataset.name }));
     const { shelf, wanted, wantedName } = scene.dataset;
     const url = new URL(`${base}ask/${askQuery({ shelf, wanted, choices: choices.map(({ id }) => id) })}`, location.href);
-    send(askMessage({ wanted: { name: wantedName }, choices }), url.href, $('.copied', scene));
+    return send(askMessage({ wanted: { name: wantedName }, choices }), url.href, $('.copied', scene));
+  };
+  button.addEventListener('click', askNow);
+  $('[data-call]', scene).addEventListener('click', async () => {
+    const found = await openCall({ wanted: scene.dataset.wantedName, players: playersIn(scene) });
+    if (!found) return;
+    packs.forEach((pack) => pack.setAttribute('aria-pressed', String(found.includes(pack.dataset.id))));
+    update();
+    button.scrollIntoView({ block: 'center' });
+    askNow();
   });
   update();
+}
+
+/** 매대에 놓인 대타와, 고른 매장에서 조사된 값 */
+function playersIn(scene) {
+  return [...scene.querySelectorAll('.pack')].map((pack) => {
+    const price = $('.price', pack.nextElementSibling);
+    return { id: pack.dataset.id, name: pack.dataset.name, price: price?.dataset.now ?? '' };
+  });
+}
+
+/** 매장을 고르면 이름표의 값을 바꾼다. */
+function setUpPlaces(section) {
+  const buttons = [...section.querySelectorAll('[data-place]')];
+  const show = (place) => {
+    buttons.forEach((each) => each.setAttribute('aria-pressed', String(each.dataset.place === place)));
+    document.querySelectorAll('.price').forEach((line) => {
+      const price = JSON.parse(line.dataset.at)[place];
+      line.dataset.now = price ? `${price.toLocaleString('ko-KR')}원` : '';
+      line.textContent = price ? `${place} ${line.dataset.now}` : '';
+    });
+  };
+  let kept;
+  try {
+    kept = localStorage.getItem(PLACE_KEY);
+  } catch {
+    // 저장소를 막아 둔 브라우저에서는 처음 매장으로 시작한다.
+  }
+  const start = buttons.find((each) => each.dataset.place === kept) ?? buttons[0];
+  show(start.dataset.place);
+  if (start !== buttons[0]) start.parentElement.parentElement.scrollLeft = start.offsetLeft - 16;
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    show(button.dataset.place);
+    try {
+      localStorage.setItem(PLACE_KEY, button.dataset.place);
+    } catch {
+      // 이번 화면에서만 바꾼다.
+    }
+  }));
 }
 
 /** 첫 화면에서 이유를 누르면 그 자리에서 매대를 바꾼다. */
@@ -248,9 +298,14 @@ function renderReply(index) {
     button.disabled = done;
     button.textContent = done ? '저장했습니다. 첫 화면에서 볼 수 있습니다.' : '이 브라우저에는 저장할 수 없습니다';
   });
+  const call = el('button', { type: 'button', className: 'call', textContent: '발표 듣기' });
+  call.addEventListener('click', async () => {
+    call.disabled = true;
+    await playCall(reply.wanted.name, reply.pick.name);
+    call.disabled = false;
+  });
   return [
-    el('p', { className: 'where', textContent: `${reply.wanted.name} 대신` }),
-    el('h1', { textContent: reply.pick.name }),
+    el('div', { className: 'board won' }, el('p', { className: 'for', textContent: `${reply.wanted.name} 대신, 대타` }), el('h1', { textContent: reply.pick.name }), call),
     el('div', { className: 'bought' }, packFigure(shelf, reply.wanted, reply.pick)),
     button,
     el('p', { className: 'again' }, el('a', { href: base + encodeURI(shelf.paths[reply.wanted.id]), textContent: '다른 대타 보기' })),
@@ -258,6 +313,7 @@ function renderReply(index) {
 }
 
 document.querySelectorAll('.scene').forEach(setUpScene);
+if ($('[data-places]')) setUpPlaces($('[data-places]'));
 if (page === 'home') {
   setUpFind($('[data-find]'));
   setUpSaved($('[data-saved]'));
