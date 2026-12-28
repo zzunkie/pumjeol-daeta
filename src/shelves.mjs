@@ -40,7 +40,7 @@ export function chooseShelves(byCategory, { weeksNeeded, max = MAX_SHELVES }) {
         slug: question.slug,
         text: question.text,
         label: shelfLabel(question.text),
-        category: { key: category.key, name: category.name, pack: category.pack },
+        category: { key: category.key, name: category.name, pack: fields.packs[question.slug] ?? category.pack },
       })),
   );
   const chosen = [];

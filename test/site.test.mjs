@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { sampleShelves } from '../mock/shelves.mjs';
 import { esc } from '../src/html.mjs';
 import { goodOf } from '../src/names.mjs';
-import { parseAsk } from '../src/share.mjs';
+import { parseAsk, parseList, listQuery } from '../src/share.mjs';
 import { renderSite, shortIds } from '../src/site.mjs';
 import { buildSnapshot } from '../src/snapshot.mjs';
 
@@ -11,7 +11,7 @@ const { week, shelves } = await sampleShelves();
 const snapshot = buildSnapshot({ week, shelves, kind: 'sample' });
 const files = renderSite(snapshot, { base: '/daeta/', origin: 'https://example.github.io' });
 const pages = [...files].filter(([name]) => name.endsWith('.html'));
-const dataPages = pages.filter(([name]) => !/^(ask|reply|404)/.test(name));
+const dataPages = pages.filter(([name]) => !/^(ask|reply|404|offline)/.test(name));
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, '');
 
 test('첫 HTML에 찾던 이름, 이유, 대타, 함께 나온 편수가 들어 있다', () => {
@@ -83,7 +83,7 @@ test('사이트 안의 모든 링크가 있는 페이지로 간다', () => {
   for (const [name, html] of pages) {
     for (const [, link] of html.matchAll(/href="(\/daeta\/[^"#?]*)/g)) {
       const target = decodeURI(link).replace('/daeta/', '');
-      assert.ok(target === 'style.css' || files.has(`${target}index.html`), `${name} → ${target}`);
+      assert.ok(/^(style\.css|fonts\/|icon-|manifest\.webmanifest$)/.test(target) || files.has(`${target}index.html`), `${name} → ${target}`);
     }
   }
 });
@@ -129,7 +129,7 @@ test('화면에 놓인 이름은 모두 물어보는 링크로 보낼 수 있다
 });
 test('브라우저가 받는 목록에는 이름과 연결만 있고 편수가 없다', () => {
   const index = JSON.parse(files.get('names.json'));
-  for (const shelf of Object.values(index.shelves)) assert.deepEqual(Object.keys(shelf).sort(), ['alone', 'label', 'names', 'pack', 'path', 'paths', 'subs']);
+  for (const shelf of Object.values(index.shelves)) assert.deepEqual(Object.keys(shelf).sort(), ['alone', 'label', 'names', 'pack', 'path', 'paths', 'prices', 'subs']);
 });
 test('채운 이름에는 함께 나온 답이라고 적지 않고, 물어보는 링크에는 담을 수 있다', () => {
   const lone = structuredClone(snapshot);
@@ -164,4 +164,31 @@ test('값이 조사된 대타가 있으면 매장을 고르는 줄, 값, 조사�
   assert.match(html, /data-place="이마트"/);
   assert.match(html, /이마트 1,480원/);
   assert.match(text(html), /2026년 11월 20일 조사/);
+});
+test('첫 HTML에 예시 명단이 있고, 그 명단이 링크로 그대로 열린다', () => {
+  const html = files.get('list/index.html');
+  const example = JSON.parse(html.match(/data-example="([^"]+)"/)[1].replaceAll('&quot;', '"'));
+  const index = JSON.parse(files.get('names.json'));
+  const { lines, lost } = parseList(listQuery(example), index);
+  assert.equal(lost, 0);
+  assert.equal(lines.length, example.length);
+  for (const line of lines.filter((each) => each.id)) assert.ok(text(html).includes(index.shelves[line.slug].names[line.id]));
+  assert.deepEqual(lines.at(-1), { words: '계란', subs: [] });
+});
+test('마트에 흔한 상품은 대타 뒤에 놓고, 이미 놓인 상표와 찾던 상표는 다시 놓지 않는다', () => {
+  const made = structuredClone(snapshot);
+  const shelf = made.shelves.find((each) => goodOf(each.slug) === '아이스크림') ?? made.shelves[0];
+  shelf.slug = 'food-frozen-best-general';
+  shelf.common = [{ id: 'm-together', answers: 0 }, { id: 'm-melona', answers: 1 }, { id: 'm-bravo', answers: 0 }];
+  shelf.names[shelf.items[0].id].name = '메로나 미니';
+  made.findings = { ...made.findings, top: { ...made.findings.top, notRunnerUp: [] }, alone: [], reasons: { several: 0, different: [] } };
+  const brand = (name, stores) => ({ group: '아이스크림', names: [name], at: { 이마트: { stores, good: name, price: 900 } } });
+  const prices = { date: '2026-11-20', places: [{ name: '이마트', kind: 'mart', stores: 100 }], brands: [brand('투게더', 90), brand('메로나', 80), brand('부라보콘', 40)] };
+  const out = renderSite(made, { prices });
+  const index = JSON.parse(out.get('names.json')).shelves[shelf.slug];
+  const subsOf = (n) => index.subs[Object.keys(index.paths)[n]];
+  assert.deepEqual(subsOf(0).slice(-1), ['m-together']);
+  assert.deepEqual(subsOf(1).slice(-2), ['m-together', 'm-melona']);
+  assert.equal(index.prices['m-together'].이마트, 900);
+  assert.match(out.get('index.html'), /마트에는 흔한데 AI 답에는 드문 상품/);
 });

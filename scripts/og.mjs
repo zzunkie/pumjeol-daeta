@@ -15,13 +15,14 @@ const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const [WIDTH, HEIGHT, PER_SHOT] = [1200, 630, 12];
 
 const STYLE = `*{box-sizing:border-box;margin:0}body{width:${WIDTH}px;font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#14181b;word-break:keep-all}
+@font-face{font-family:Board;src:url(${new URL("../web/fonts/board.woff2", import.meta.url)})}@font-face{font-family:BoardRest;src:url(${new URL("../web/fonts/board-rest.woff2", import.meta.url)})}h2,footer b{font-family:Board,BoardRest;font-weight:400}
 section{position:relative;height:${HEIGHT}px;overflow:hidden;background:#dde3e8 radial-gradient(circle,#c3ccd3 4px,transparent 4.5px) 0 0/40px 40px}
-header{height:232px;padding:34px 56px 0;background:#fff;border-bottom:4px solid #14181b}h2{font-size:76px;line-height:1.1;letter-spacing:-.04em;white-space:nowrap}p{margin-top:14px;font-size:38px;font-weight:600;color:#56606a}
+header{height:232px;padding:34px 56px 0;background:#fff;border-bottom:4px solid #14181b}h2{font-size:76px;line-height:1.1;white-space:nowrap}p{margin-top:14px;font-size:38px;font-weight:600;color:#56606a}
 .row{position:absolute;left:0;right:0;bottom:84px;display:flex;justify-content:center;align-items:flex-end;gap:110px}.row svg{display:block;width:212px}.hole{width:196px;height:256px;border:6px dashed #7d8891;border-bottom:0;background:rgb(255 255 255/.5)}
 footer{position:absolute;left:0;right:0;bottom:0;height:84px;padding:0 56px;display:flex;justify-content:space-between;align-items:center;background:#ffd400;font-size:36px;font-weight:800}footer span{font-size:28px;font-weight:600}`;
 
 const card = ({ title, line, pack }) =>
-  `<section><header><h2 style="font-size:${Math.min(76, Math.floor(1080 / [...title].length / 0.88))}px">${esc(title)}</h2><p>${esc(line)}</p></header><div class="row">${packSvg(pack, 0)}<div class="hole"></div>${packSvg(pack, 1)}</div><footer>${SITE_NAME}<span>${ATTRIBUTION}</span></footer></section>`;
+  `<section><header><h2 style="font-size:${Math.min(76, Math.floor(1080 / [...title].length / 0.88))}px">${esc(title)}</h2><p>${esc(line)}</p></header><div class="row">${packSvg(pack, 0)}<div class="hole"></div>${packSvg(pack, 1)}</div><footer><b>${SITE_NAME}</b><span>${ATTRIBUTION}</span></footer></section>`;
 
 const list = cards(JSON.parse(await readFile('data/snapshot.json', 'utf8')));
 const work = await mkdtemp(path.join(tmpdir(), 'og-'));

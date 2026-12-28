@@ -1,3 +1,5 @@
+import { withoutMaker } from './names.mjs';
+
 /** 자료에서 CU, GS25, 세븐일레븐은 전국 점포가 "본사" 한 줄이다. 매장 수를 셀 때 다른 곳과 섞지 않는다. */
 const PLACES = [
   ['이마트', /^이마트/, 'mart'],
@@ -53,17 +55,19 @@ export function buildPrices(rows, priced) {
   return { date, places, brands: brands.filter((brand) => Object.keys(brand.at).length) };
 }
 
-/** 매대의 품목 이름에 맞는 상표. config/priced.json에 적은 짝만 잇는다. */
-export const brandFor = (prices, group, name) => prices?.brands.find((brand) => brand.group === group && brand.names.includes(name));
+/** 매대의 품목 이름에 맞는 상표. config/priced.json에 적은 짝만 잇고, 앞에 제조사가 붙었는지는 가리지 않는다. */
+export const brandFor = (prices, group, name) => prices?.brands.find((brand) => brand.group === group && brand.names.some((each) => withoutMaker(each) === withoutMaker(name)));
 
 /** 대형마트와 슈퍼에서 값이 조사된 매장 수 */
-const inMarts = (prices, brand) => prices.places.filter((place) => place.kind === 'mart').reduce((sum, place) => sum + (brand.at[place.name]?.stores ?? 0), 0);
+export const inMarts = (prices, brand) => prices.places.filter((place) => place.kind === 'mart').reduce((sum, place) => sum + (brand.at[place.name]?.stores ?? 0), 0);
+
+export const allMarts = (prices) => prices.places.filter((place) => place.kind === 'mart').reduce((sum, place) => sum + place.stores, 0);
 
 export const CLEARLY = 10; // 매장 수가 이만큼은 달라야 다르다고 본다.
 
 /** 매대마다 AI 답에 많이 나온 상표가 마트에서도 값이 많이 조사됐는지 견준다. shelves: { slug, group, rows: [{ id, name, answers }] } */
 export function compareMarts(prices, shelves) {
-  const marts = prices.places.filter((place) => place.kind === 'mart').reduce((sum, place) => sum + place.stores, 0);
+  const marts = allMarts(prices);
   const compared = shelves
     .map(({ slug, group, rows }) => {
       const seen = new Map();
@@ -76,4 +80,20 @@ export function compareMarts(prices, shelves) {
     .filter(({ rows }) => rows.length > 1)
     .map((shelf) => ({ ...shelf, gap: Math.max(...shelf.rows.map((row) => row.stores)) - shelf.rows[0].stores }));
   return { marts, compared, different: compared.filter((shelf) => shelf.gap >= CLEARLY).toSorted((x, y) => y.gap - x.gap) };
+}
+
+/**
+ * 마트에 흔한 상품이 AI 답에도 흔한지 본다. rows: { slug, id, name, group, answers, total }
+ * 드물다: 마트 절반이 넘는 곳에서 조사됐는데, 답은 열 편에 한 편이 안 된다.
+ */
+export function compareCommon(prices, rows) {
+  const marts = allMarts(prices);
+  const goods = rows
+    .map((row) => ({ ...row, brand: brandFor(prices, row.group, row.name) }))
+    .filter((row) => row.brand)
+    .map(({ brand, ...row }) => ({ ...row, stores: inMarts(prices, brand) }))
+    .filter((row) => row.stores >= CLEARLY)
+    .toSorted((x, y) => y.stores - x.stores || x.answers - y.answers);
+  const half = goods.filter((row) => row.stores * 2 > marts);
+  return { marts, goods, half, rare: half.filter((row) => row.answers * 10 < row.total) };
 }
