@@ -1,5 +1,5 @@
 import { MAX_ITEMS, MAX_SUBS, METHOD, MIN_TOGETHER, NAME_MAX, SHOWN, WINDOW_WEEKS } from './config.mjs';
-import { commonOn, goodOf, isSafeName, mentions, notOnShelf, sameKind, sameLine, shownName, soldOnlyAt } from './names.mjs';
+import { goodOf, isSafeName, notOnShelf, sameKind, sameLine, shownName, soldOnlyAt } from './names.mjs';
 import { firstPickDiversity, pickSubstitutes } from './pick.mjs';
 import { isWeekStart, mergeSameNames, tallyShelf } from './tally.mjs';
 
@@ -32,13 +32,6 @@ function oftenFor(id, subs, ids, tally, slug) {
   return often;
 }
 
-/** 마트에 흔한 상품마다 그 이름이 나온 답을 센다. 한 답에 맛이 다른 이름이 여럿 나와도 한 편이다. */
-const countCommon = (slug, weeks) =>
-  commonOn(slug).map((good) => ({
-    id: good.id,
-    answers: weeks.reduce((sum, week) => sum + week.answers.filter((ids) => ids.some((id) => mentions(good, week.names[id].name))).length, 0),
-  }));
-
 function buildShelf(shelf) {
   const weeks = mergeSameNames(shelf.weeks);
   const now = tallyShelf(weeks.slice(-WINDOW_WEEKS));
@@ -64,8 +57,7 @@ function buildShelf(shelf) {
     return item;
   }).filter((item) => item.subs.length || item.often); // 과자 매대의 젤리처럼 같은 종류가 하나도 없으면 이 매대 물건으로 보지 않는다.
   const { slug, text, label, category } = shelf;
-  const common = countCommon(slug, weeks.slice(-WINDOW_WEEKS));
-  return { slug, text, label, category, answers: now.total, items, names, ...(common.length ? { common } : {}) };
+  return { slug, text, label, category, answers: now.total, items, names };
 }
 
 /** 이 자료를 세어야만 나오는 사실 세 가지 */
@@ -132,12 +124,11 @@ export function buildSnapshot({ week, shelves, kind = 'measured' }) {
 
 const KEYS = {
   snapshot: ['kind', 'method', 'window', 'methodologyVersion', 'shelves', 'findings'],
-  shelf: ['slug', 'text', 'label', 'category', 'answers', 'items', 'names', 'common'],
+  shelf: ['slug', 'text', 'label', 'category', 'answers', 'items', 'names'],
   category: ['key', 'name', 'pack'],
   item: ['id', 'answers', 'subs', 'often', 'previousFirst'],
   sub: ['id', 'together', 'own'],
   name: ['name', 'slug', 'soldAt'],
-  common: ['id', 'answers'],
 };
 
 /**
@@ -163,11 +154,6 @@ export function validateSnapshot(snapshot) {
     for (const [id, name] of Object.entries(shelf.names)) {
       only(`${at} 이름 ${id}`, name, KEYS.name);
       if (!isSafeName(name.name)) errors.push(`${at}: 쓸 수 없는 이름 (${NAME_MAX}자 이하, 주소와 기호 없음)`);
-    }
-    for (const good of shelf.common ?? []) {
-      only(`${at} 흔한 상품`, good, KEYS.common);
-      if (!commonOn(at).some(({ id }) => id === good.id)) errors.push(`${at}: 목록에 없는 흔한 상품 ${good.id}`);
-      if (!(good.answers >= 0 && good.answers <= shelf.answers)) errors.push(`${at}: 답의 수가 맞지 않음 ${good.id}`);
     }
     for (const item of shelf.items) {
       only(`${at} 항목`, item, KEYS.item);
