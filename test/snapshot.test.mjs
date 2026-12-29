@@ -117,3 +117,15 @@ test('이름별 답의 수는 전체 답의 수를 넘지 않는다', () => {
   const { total, nodes } = tallyShelf(shelves[0].weeks);
   assert.ok([...nodes.values()].every((node) => node.answers <= total));
 });
+test('흔한 상품은 맛이 다른 이름이 한 답에 여럿 나와도 한 편으로 센다', () => {
+  const [shelf] = structuredClone(shelves);
+  shelf.slug = 'food-frozen-best-general';
+  const last = shelf.weeks.at(-1);
+  Object.assign(last.names, { t1: { name: '빙그레 투게더', slug: 't1' }, t2: { name: '투게더 미니', slug: 't2' } });
+  last.answers[0].push('t1', 't2');
+  last.answers[1].push('t2');
+  const [made] = buildSnapshot({ week, shelves: [shelf], kind: 'sample' }).shelves;
+  assert.equal(made.common.find(({ id }) => id === 'm-together').answers, 2);
+  assert.equal(made.common.find(({ id }) => id === 'm-melona').answers, 0);
+});
+test('목록에 없는 흔한 상품은 막는다', () => assert.match(broken((_, shelf) => (shelf.common = [{ id: 'x', answers: 1 }])), /목록에 없는 흔한 상품/));

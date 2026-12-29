@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isSafeName, normalizeName, notOnShelf, sameKind, sameLine, shownName, soldOnlyAt } from '../src/names.mjs';
+import { isSafeName, normalizeName, notOnShelf, sameKind, sameLine, shownName, soldOnlyAt, withoutMaker } from '../src/names.mjs';
 
 for (const [name, expected] of [
   ['마바향 고농축 (리필) 2.1L', true],
@@ -60,4 +60,13 @@ test('한쪽 이름이 다른 쪽에 들어 있으면 같은 줄로 본다', () 
 });
 test('한 글자 이름은 우연히 들어 있어도 같은 줄로 보지 않는다', () => {
   assert.equal(sameLine('꿀', '꿀꽈배기'), false);
+});
+test('제조사 이름이 붙고 빠져도 같은 물건으로 잇되, 남는 말이 너무 짧으면 그대로 둔다', () => {
+  assert.equal(withoutMaker('오뚜기 열라면'), withoutMaker('열라면'));
+  assert.equal(withoutMaker('CJ제일제당 비비고'), withoutMaker('비비고'));
+  assert.notEqual(withoutMaker('삼양라면'), withoutMaker('농심 라면'));
+  assert.notEqual(withoutMaker('오뚜기밥'), withoutMaker('하림 밥'));
+});
+test('자료에 섞인 영어 설명은 화면 이름에서 뗀다', () => {
+  assert.equal(shownName('하겐다즈 파인트 (맛 unspecified)'), '하겐다즈 파인트');
 });
