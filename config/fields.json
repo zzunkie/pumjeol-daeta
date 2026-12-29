@@ -14,6 +14,5 @@
     { "key": "products-food-frozen", "name": "아이스크림 및 빙과", "pack": "cup" }
   ],
   "excludedWords": ["분유", "아기", "유아", "신생아", "임산부", "알레르기", "의약", "영양제", "살균", "소독"],
-  "mixedWords": ["간편식", "디카페인 커피", "편의점 도시락"],
-  "packs": { "food-instant-best-frozen-meal-3": "bag" }
+  "mixedWords": ["간편식", "디카페인 커피", "편의점 도시락"]
 }

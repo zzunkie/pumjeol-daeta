@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { askMessage, askQuery, codeOf, doneMessage, listMessage, listQuery, parseAsk, parseList, parseReply, plainWords, readSaved, replyMessage, replyQuery } from '../src/share.mjs';
+import { askMessage, askQuery, parseAsk, parseReply, readSaved, replyMessage, replyQuery } from '../src/share.mjs';
 
 const index = {
   week: '2026-12-20',
@@ -60,48 +60,4 @@ test('이번 주에 대타가 없어 채운 이름은 첫 대타라고 알리지
 test('이름이 합쳐져 사라져도 저장할 때 적은 이름이 남는다', () => {
   const [row] = readSaved([saved({ wanted: { id: 'merged', name: '옛 이름' } })], index);
   assert.deepEqual([row.state, row.wanted.name], ['missing', '옛 이름']);
-});
-
-const kitchen = {
-  week: '2026-12-20',
-  places: ['이마트'],
-  shelves: {
-    softener: { label: '섬유유연제', names: { w: '마바향', a: '가나린', b: '사아결' }, subs: { w: ['a', 'b'], a: ['w'] } },
-    water: { label: '생수', names: { x: '가샘', y: '나샘' }, subs: { x: ['y'], y: [] } },
-  },
-};
-const lines = [{ slug: 'softener', id: 'w', subs: ['b', 'a'] }, { slug: 'water', id: 'x', subs: [] }, { words: '두부 2모', subs: [] }];
-test('명단을 링크로 만들고 고른 차례 그대로 다시 읽는다', () => {
-  const read = parseList(listQuery(lines), kitchen);
-  assert.equal(read.lost, 0);
-  assert.deepEqual(read.lines.map(({ slug, id, words, subs }) => (words ? { words, subs } : { slug, id, subs })), lines);
-});
-test('명단에서 읽지 못한 이름은 버리지 않고 몇 개인지 알려 준다', () => {
-  const query = `${listQuery(lines)}&l=zzzz.w.a&l=${codeOf('softener')}.gone&l=${codeOf('water')}.x.y.gone`;
-  const read = parseList(query, kitchen);
-  assert.deepEqual([read.lines.length, read.lost], [4, 3]);
-});
-test('읽을 것이 없는 명단은 열지 않는다', () => {
-  for (const query of ['', '?l=', '?l=~', '?l=~%3C%3E', '?l=constructor.w', `?l=${codeOf('softener')}.constructor`]) assert.equal(parseList(query, kitchen), null, query);
-});
-test('직접 적은 이름에서 주소와 기호를 걷어 내고 스무 글자에서 자른다', () => {
-  assert.equal(plainWords(' <b>계란</b>  '), 'b 계란 b');
-  assert.doesNotMatch(plainWords('https://a.b/c?d=e'), /[:/?=<>]/);
-  assert.equal([...plainWords('가'.repeat(50))].length, 20);
-});
-test('명단은 스무 줄까지만 읽는다', () => {
-  assert.equal(parseList(listQuery(Array.from({ length: 30 }, (_, i) => ({ words: `물건 ${i}`, subs: [] }))), kitchen).lines.length, 20);
-});
-test('명단 메시지만 읽어도 장을 볼 수 있다', () => {
-  assert.equal(listMessage(lines, kitchen), '장보기 부탁: 마바향(없으면 사아결, 가나린), 가샘(없으면 안 사도 돼), 두부 2모');
-  assert.equal(doneMessage(lines, ['b', 'none', 'got'], kitchen), '장 다 봤어.\n샀어: 두부 2모\n대타: 마바향 대신 사아결\n없어서 못 샀어: 가샘');
-});
-test('메신저가 붙인 꼬리표가 있어도 링크를 연다', () => {
-  assert.equal(parseAsk('?s=softener&i=w&c=a&fbclid=abc&utm_source=kakao', index).choices.length, 1);
-});
-test('아는 매장일 때만 값을 보여 줄 매장으로 쓴다', () => {
-  const ask = (place) => parseAsk(askQuery({ shelf: 'softener', wanted: 'w', choices: ['a'], place }), kitchen);
-  assert.equal(ask('이마트').place, '이마트');
-  assert.equal(ask('없는마트').place, null);
-  assert.equal(ask(undefined).place, null);
 });

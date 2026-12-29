@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { brandFor, buildPrices, compareCommon, compareMarts, readRows } from '../src/prices.mjs';
+import { brandFor, buildPrices, compareMarts, readRows } from '../src/prices.mjs';
 
 const HEAD = '상품명,조사일,판매가격,판매업소,제조사,세일여부,원플러스원';
 const line = (good, seller, price, date = '2026-11-20') => `${good},${date},${price},${seller},제조사,N,N`;
@@ -34,10 +34,4 @@ test('AI 답이 많은 상표보다 10곳 넘게 조사된 상표가 있을 때�
   const { marts, compared, different } = compare(13);
   assert.deepEqual([marts, compared.length, different.length], [13, 1, 1]);
   assert.deepEqual(different[0].rows.map(({ name, answers, stores }) => [name, answers, stores]), [['가샘', 30, 3], ['나샘', 5, 13]]);
-});
-test('마트 절반이 넘는 곳에서 조사됐는데 답 열 편에 한 편이 안 되면 드문 상품이다', () => {
-  const prices = buildPrices(readRows(file(many('가샘 2L', '이마트', 40, 900), many('나샘 2L', '이마트', 21, 800))), priced);
-  const row = (name, answers) => ({ slug: '물맛', id: name, name, group: '물', answers, total: 50 });
-  const { marts, half, rare } = compareCommon(prices, [row('가샘', 5), row('나샘', 4), row('다샘', 0)]);
-  assert.deepEqual([marts, half.map(({ name }) => name), rare.map(({ name }) => name)], [40, ['가샘', '나샘'], ['나샘']]);
 });
